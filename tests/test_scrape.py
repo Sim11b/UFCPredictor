@@ -1,26 +1,37 @@
-"""Checks the parsers against saved UFCStats pages (no network needed)."""
+"""Checks the ESPN scraper against saved ESPN responses (no network needed)."""
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
+ROOT = Path(__file__).parent.parent
+sys.path.insert(0, str(ROOT))
 import scrape  # noqa: E402
 
-FX = Path(__file__).parent / "fixtures"
+CACHE = Path(__file__).parent / "fixtures" / "espn_cache.json"
 
 
-def test_events():
-    ev = scrape.parse_events((FX / "up.html").read_text())
-    assert len(ev) >= 1 and ev[0]["id"] and ev[0]["date"]
+def test_helpers():
+    assert scrape.method_label({"displayName": "Decision - Unanimous"}) == "U-DEC"
+    assert scrape.method_label({"displayName": "Submission"}) == "SUB"
+    assert scrape.method_label({"displayName": "KO/TKO"}) == "KO/TKO"
+    assert scrape.method_label({"displayName": "Draw - Majority"}).startswith("DRAW")
+    assert scrape.dob("27/10/1991") == "Oct 27, 1991"
 
 
-def test_event_bouts():
-    b = scrape.parse_event((FX / "ev.html").read_text())
-    assert len(b) >= 5 and all(len(x["f"]) == 2 and x["wc"] for x in b)
-
-
-def test_fighter():
-    f = scrape.parse_fighter("06734ca9d88dec3a", (FX / "f1.html").read_text())
-    assert f["name"] == "Shara Magomedov" and f["rec"].startswith("17-")
-    assert f["s"]["SLpM"] and f["h"] and f["h"][0]["r"] in ("Win", "Loss", "Draw", "NC")
-    assert f["h"][0]["m"] and f["h"][0]["dt"]
+def test_one_bout_end_to_end(tmp_path):
+    out = tmp_path / "data.json"
+    env = {**os.environ, "UFC_CACHE": str(CACHE), "UFC_BOUT_LIMIT": "1", "UFC_OUT": str(out),
+           "UFC_NOW": "2026-12-02T12:00:00+00:00"}
+    r = subprocess.run([sys.executable, str(ROOT / "scrape.py")], env=env, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    d = json.loads(out.read_text())
+    ev = d["events"][0]
+    assert ev["name"].startswith("UFC Fight Night: Adesanya") and ev["date"] == "December 05, 2026"
+    f = {x["name"]: x for x in d["fighters"].values()}
+    mago = f["Shara Magomedov"]
+    assert mago["rec"].startswith("17-1") and mago["s"]["SLpM"] == "5.55" and mago["s"]["Str. Def"] == "45%"
+    izzy = f["Israel Adesanya"]
+    assert len(izzy["h"]) >= 15 and izzy["h"][0]["r"] in ("Win", "Loss", "Draw", "NC")
+    assert all(h["opp"] and h["dt"] and h["m"] for h in izzy["h"])

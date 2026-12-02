@@ -125,7 +125,7 @@ footer{font-size:13px;color:var(--mute);max-width:1240px;margin:0 auto;padding:0
 </header>
 <main id="main"><p class="sub">Loading fight data…</p></main>
 <footer>
-  Data refreshes automatically every day. Fight records and stats come from UFCStats.com (UFC fights only; full pro record shown beside each name). The predicted winner is a simple stats model, not a certainty or betting advice. Fighters with fewer than 3 UFC fights are flagged as low confidence.
+  Data refreshes automatically every Thursday. Fight cards, records and stats come from ESPN's public UFC data. Fight history covers UFC and Contender Series bouts; the full pro record is shown beside each name. Per-minute rates use each fighter's last 10 UFC fights. The predicted winner is a simple stats model, not a certainty or betting advice. Fighters with fewer than 3 UFC fights are flagged as low confidence.
 </footer>
 <script>
 {
@@ -167,8 +167,9 @@ function prof(id,onDate){
   f._p=p;return p;
 }
 function styleOf(p){
-  if(p.fresh)return['UFC debut, style unknown'];
-  const t=[];const wins=p.c.winKO+p.c.winSUB+p.c.winDEC||1;
+  const base=(D.fighters[p.id].s.Style||'').split(',').map(x=>x.trim()).filter(x=>x&&x!=='Mixed Martial Artist');
+  if(p.fresh)return base.length?base:['UFC debut, style unknown'];
+  const t=[...base];const wins=p.c.winKO+p.c.winSUB+p.c.winDEC||1;
   if(p.tda>=2.5)t.push('Wrestler');
   if(p.sub>=1||p.c.winSUB/wins>=.4)t.push('Submission grappler');
   if(p.slpm>=5)t.push('High-volume striker');
@@ -178,7 +179,7 @@ function styleOf(p){
   if(p.c.winDEC/wins>=.6)t.push('Goes the distance, points fighter');
   if(p.tda>=1.5&&p.slpm>=4)t.push('All-rounder');
   if(p.stance&&p.stance!=='Orthodox')t.push(p.stance+' stance');
-  return t.length?t:['Balanced'];
+  return t.length?[...new Set(t)]:['Balanced'];
 }
 function swOf(p){
   const S=[],W=[];
@@ -261,7 +262,7 @@ function cmpRow(lab,av,bv,unit,higherBetter=true,max){
 }
 function sidePanel(p,cls){
   const form=p.last5.map(x=>`<span class="${x.r==='Win'?'W':x.r==='Loss'?'L':'D'}" title="${esc(x.r+' vs '+x.opp)}">${x.r==='NC'?'NC':x.r[0]}</span>`).join('');
-  const rows=p.ufc.map(x=>`<tr><td class="res-${x.r[0]}">${esc(x.r)}</td><td>${esc(x.opp)}</td><td>${esc(x.m)}</td><td>${esc(x.rd)} · ${esc(x.tm)}</td><td>${esc(x.dt)}</td><td>${esc(x.ev)}</td><td>${esc(x.str?.join('–'))}</td><td>${esc(x.td?.join('–'))}</td></tr>`).join('');
+  const rows=p.ufc.map(x=>`<tr><td class="res-${x.r[0]}">${esc(x.r)}</td><td>${esc(x.opp)}</td><td>${esc(x.m)}</td><td>${esc(x.rd)} · ${esc(x.tm)}</td><td>${esc(x.dt)}</td><td>${esc(x.ev)}</td><td>${x.str?.length?esc(x.str.join('–')):'–'}</td><td>${x.td?.length?esc(x.td.join('–')):'–'}</td></tr>`).join('');
   return`<section class="panel side ${cls}">
    <h3>${esc(p.name)}</h3>
    <div><b>Current form</b> <span class="rec">(last 5 UFC, newest first)</span></div>

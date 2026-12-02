@@ -1,7 +1,7 @@
 /* UFC Fight Predictor service worker.
    App shell: cache-first (bump VERSION when index.html changes).
    data/*.json: network-first, falling back to the last saved copy when offline. */
-const VERSION = "ufc-v1.0.0";
+const VERSION = "ufc-v1.1.0";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {
