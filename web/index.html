@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e0e10">
+<title>UFC Fight Predictor</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: fight-night broadcast graphics, confident and clear, a tool that opens mid-use.
+   IDEA: the tale-of-the-tape card, red corner against blue corner.
+   PICTURE: each bout is a split red/blue bar showing the predicted win chance.
+   COLOUR and TYPE: octagon black canvas, red and blue corners, gold for the pick; Anton for names, Barlow for text.
+   LAYOUT: event strip on top, bout list, then a full matchup view with tape, form, style and both fight histories. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f2ef,#0e0e10);--card:light-dark(#ffffff,#18181c);--line:light-dark(#dddbd5,#2a2a30);
+--ink:light-dark(#121214,#f2f1ee);--mute:light-dark(#5c5b58,#a3a29d);
+--red:#d4161c;--blue:#1d5fd1;--gold:light-dark(#9a6b00,#f2b632);--win:light-dark(#1d7a3a,#4cc274);--loss:light-dark(#b3261e,#ff6b61)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.top{background:#0e0e10;color:#f2f1ee;padding:18px max(4vw,14px) 0;border-bottom:4px solid var(--red)}
+.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.brand h1{font:400 clamp(28px,5vw,44px)/1.05 Anton,Impact,sans-serif;margin:0;letter-spacing:.5px}
+.brand h1 span{color:var(--red)}
+.meta{font-size:13px;color:#b9b8b3}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;padding:8px 16px;border-radius:6px;border:1px solid #3a3a42;background:#1c1c21;color:#f2f1ee;font-weight:600}
+.btn.on{background:var(--red);border-color:var(--red)}
+.events{display:flex;gap:8px;overflow-x:auto;padding:16px 0 14px;scroll-snap-type:x mandatory}
+.ev{flex:none;scroll-snap-align:start;text-align:left;min-height:64px;padding:10px 14px;border-radius:8px;border:1px solid #33333a;background:#18181c;color:#f2f1ee;max-width:280px}
+.ev b{display:block;font:600 16px/1.2 'Barlow Condensed',sans-serif}
+.ev small{color:#a3a29d;font-size:13px}
+.ev[aria-pressed=true]{background:#f2f1ee;color:#0e0e10;border-color:#f2f1ee}.ev[aria-pressed=true] small{color:#55544f}
+main{max-width:1240px;margin:0 auto;padding:20px max(4vw,14px) 60px}
+h2{font:400 clamp(26px,4vw,36px)/1.1 Anton,Impact,sans-serif;margin:0 0 4px;text-wrap:balance}
+h3{font:700 20px/1.2 'Barlow Condensed',sans-serif;margin:0 0 10px;text-transform:none}
+.sub{color:var(--mute);margin:0 0 18px;font-size:15px}
+.bouts{display:grid;gap:10px}
+.bout{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px 14px;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.bout:hover{border-color:var(--mute)}
+.nm{font:400 clamp(18px,2.4vw,24px)/1.1 Anton,Impact,sans-serif;letter-spacing:.3px}
+.r .nm{color:var(--red)}.b .nm{color:var(--blue)}
+.b{text-align:right}
+.rec{font-size:13px;color:var(--mute)}
+.vs{font:600 13px 'Barlow Condensed',sans-serif;color:var(--mute);text-align:center}
+.bar{grid-column:1/-1;display:flex;height:26px;border-radius:5px;overflow:hidden;font:700 14px/26px 'Barlow Condensed',sans-serif;color:#fff}
+.bar i{font-style:normal;padding:0 8px;white-space:nowrap;overflow:hidden}
+.bar .rr{background:var(--red)}.bar .bb{background:var(--blue);text-align:right}
+.pick{grid-column:1/-1;font-size:14px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.pick b{color:var(--gold)}
+.tag{display:inline-block;font:600 12px/1 'Barlow Condensed',sans-serif;padding:5px 8px;border-radius:4px;border:1px solid var(--line);color:var(--mute);margin:2px 4px 2px 0;letter-spacing:.3px}
+.tag.hot{border-color:var(--gold);color:var(--gold)}
+.back{background:none;border:0;padding:10px 0;min-height:44px;color:var(--mute);font-weight:600}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:14px;align-items:end;margin:6px 0 16px}
+.hero .nm{font-size:clamp(26px,5vw,48px)}
+.hero .nick{color:var(--mute);font-size:14px}
+.big{font:400 clamp(40px,7vw,72px)/1 Anton,Impact,sans-serif}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.verdict{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px}
+.verdict .bar{height:42px;line-height:42px;font-size:18px}
+.factors{list-style:none;margin:0;padding:0}
+.factors li{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.5em;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.fx{position:relative;height:10px;background:var(--line);border-radius:5px}
+.fx i{position:absolute;top:0;bottom:0;border-radius:5px}
+.fx:after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--mute)}
+.fv{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.warn{border-left:3px solid var(--gold);padding:6px 10px;background:color-mix(in srgb,var(--gold) 10%,transparent);font-size:14px;margin:10px 0 0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font:600 13px 'Barlow Condensed',sans-serif;color:var(--mute)}
+.tape td{text-align:center;font-variant-numeric:tabular-nums}
+.tape td:first-child{color:var(--red);font-weight:700}.tape td:last-child{color:var(--blue);font-weight:700}
+.tape td.lab{color:var(--mute);font-weight:500;font-size:13px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.side{border-top:4px solid var(--red)}.side.blue{border-top-color:var(--blue)}
+.form{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 10px}
+.form span{width:32px;height:32px;border-radius:5px;display:grid;place-items:center;font:700 14px 'Barlow Condensed',sans-serif;color:#fff}
+.W{background:var(--win)}.L{background:var(--loss)}.D{background:var(--mute)}
+ul.sw{margin:4px 0 12px;padding-left:20px}ul.sw li{margin:3px 0}
+.cmp{display:grid;grid-template-columns:3.4em minmax(0,1fr) 9em minmax(0,1fr) 3.4em;gap:8px;align-items:center;font-size:14px;padding:5px 0}
+.cmp .l{text-align:center;color:var(--mute);font-size:13px}
+.cmp .rv{text-align:right;font-variant-numeric:tabular-nums}.cmp .bv{font-variant-numeric:tabular-nums}
+.hb{height:12px;background:var(--line);border-radius:6px;overflow:hidden;display:flex}
+.hb.rs{justify-content:flex-end}.hb i{display:block;height:100%}
+.res-W{color:var(--win);font-weight:700}.res-L{color:var(--loss);font-weight:700}
+.scroll{overflow-x:auto}
+.mine{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.mine button{min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.mine button[aria-pressed=true]{background:var(--gold);color:#111;border-color:var(--gold)}
+.cmpform{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+label{font-size:13px;color:var(--mute);display:block}
+select,input{width:100%;min-height:44px;font:16px Barlow,sans-serif;padding:8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.go{background:var(--red);color:#fff;border:0;min-height:44px;padding:8px 18px;border-radius:6px;font-weight:700}
+details[open]>summary{display:none!important}
+footer{font-size:13px;color:var(--mute);max-width:1240px;margin:0 auto;padding:0 max(4vw,14px) 40px}
+@media(max-width:760px){.verdict,.two{grid-template-columns:minmax(0,1fr)}.cmp{grid-template-columns:3em minmax(0,1fr) 6.5em minmax(0,1fr) 3em;font-size:13px}.cmpform{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mute);font-size:12px}.stack td:empty{display:none}.factors li{grid-template-columns:7em minmax(0,1fr) 3.2em}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .5s ease}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div>
+      <h1>UFC <span>Fight</span> Predictor</h1>
+      <div class="meta" id="meta">Loading fight data…</div>
+    </div>
+    <div class="tools">
+      <button class="btn on" id="tCards">Fight cards</button>
+      <button class="btn" id="tCompare">Compare any two</button>
+      <button class="btn" id="tInstall" hidden>Install app</button>
+    </div>
+  </div>
+  <nav class="events" id="events" aria-label="Upcoming events"></nav>
+</header>
+<main id="main"><p class="sub">Loading fight data…</p></main>
+<footer>
+  Data refreshes automatically every day. Fight records and stats come from UFCStats.com (UFC fights only; full pro record shown beside each name). The predicted winner is a simple stats model, not a certainty or betting advice. Fighters with fewer than 3 UFC fights are flagged as low confidence.
+</footer>
+<script>
+{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let D=null,evIdx=0,view='cards';
+const main=document.getElementById('main');
+const picks=(()=>{try{return JSON.parse(localStorage.getItem('ufcPicks')||'{}')}catch(e){return{}}})();
+const savePicks=()=>{try{localStorage.setItem('ufcPicks',JSON.stringify(picks))}catch(e){}};
+
+const num=v=>{const n=parseFloat(String(v||'').replace(/[^0-9.\-]/g,''));return isNaN(n)?null:n};
+const inches=v=>{const m=String(v||'').match(/(\d+)'\s*(\d+)/);return m?(+m[1])*12+(+m[2]):null};
+const MON={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+const pdate=s=>{const m=String(s||'').match(/([A-Za-z]{3})[a-z]*\.?\s+(\d+),\s*(\d{4})/);return m?new Date(+m[3],MON[m[1]],+m[2]):null};
+const yrs=(a,b)=>a&&b?Math.floor((b-a)/(365.25*864e5)):null;
+
+function prof(id,onDate){
+  const f=D.fighters[id];if(!f)return null;
+  if(f._p&&f._p.on===onDate)return f._p;
+  const s=f.s,h=f.h;
+  const ufc=h.filter(x=>x.r==='Win'||x.r==='Loss'||x.r==='Draw'||x.r==='NC');
+  const res=ufc.filter(x=>x.r==='Win'||x.r==='Loss');
+  const method=x=>{const m=x.m.toUpperCase();return m.startsWith('KO')?'KO':m.startsWith('SUB')?'SUB':m.includes('DEC')?'DEC':'OTHER'};
+  const c={winKO:0,winSUB:0,winDEC:0,lossKO:0,lossSUB:0,lossDEC:0};
+  res.forEach(x=>{const k=(x.r==='Win'?'win':'loss')+method(x);if(k in c)c[k]++});
+  let streak=0,st='';for(const x of res){if(!st)st=x.r;if(x.r===st)streak++;else break}
+  const last5=ufc.slice(0,5);
+  const recW=last5.reduce((a,x,i)=>a+(x.r==='Win'?1:x.r==='Loss'?-1:0)*(5-i),0)/15;
+  const lastKOloss=res.slice(0,3).filter(x=>x.r==='Loss'&&method(x)==='KO').length;
+  const lastFight=pdate(h[0]?.dt);
+  const rp=(f.rec.match(/(\d+)-(\d+)-(\d+)/)||[0,0,0,0]).slice(1).map(Number);
+  const p={on:onDate,id,name:f.name,nick:f.nick,rec:f.rec,recW:rp[0],recL:rp[1],
+    ht:inches(s.Height),reach:num(s.Reach),stance:s.STANCE||'',age:yrs(pdate(s.DOB),onDate||new Date()),
+    slpm:num(s.SLpM),acc:num(s['Str. Acc.']),sapm:num(s.SApM),def:num(s['Str. Def']),
+    tda:num(s['TD Avg.']),tdacc:num(s['TD Acc.']),tdd:num(s['TD Def.']),sub:num(s['Sub. Avg.']),
+    n:res.length,ufc,c,streak,st,last5,recW,lastKOloss,lastFight,
+    layoff:lastFight&&onDate?Math.round((onDate-lastFight)/(30.4*864e5)):null};
+  p.fresh=p.n===0||((p.slpm||0)===0&&(p.sapm||0)===0);
+  p.style=styleOf(p);p.sw=swOf(p);
+  f._p=p;return p;
+}
+function styleOf(p){
+  if(p.fresh)return['UFC debut, style unknown'];
+  const t=[];const wins=p.c.winKO+p.c.winSUB+p.c.winDEC||1;
+  if(p.tda>=2.5)t.push('Wrestler');
+  if(p.sub>=1||p.c.winSUB/wins>=.4)t.push('Submission grappler');
+  if(p.slpm>=5)t.push('High-volume striker');
+  else if(p.tda<1.5&&p.sub<.8)t.push('Striker');
+  if(p.c.winKO/wins>=.45)t.push('Knockout power');
+  if(p.def>=60&&p.sapm<3)t.push('Defensive counter-fighter');
+  if(p.c.winDEC/wins>=.6)t.push('Goes the distance, points fighter');
+  if(p.tda>=1.5&&p.slpm>=4)t.push('All-rounder');
+  if(p.stance&&p.stance!=='Orthodox')t.push(p.stance+' stance');
+  return t.length?t:['Balanced'];
+}
+function swOf(p){
+  const S=[],W=[];
+  if(p.fresh){W.push('No UFC fight data yet, so strengths are unknown');return{S,W}}
+  if(p.slpm>=4.5)S.push(`High striking output (${p.slpm} landed per min)`);
+  else if(p.slpm<2.8)W.push(`Low striking output (${p.slpm} landed per min)`);
+  if(p.acc>=50)S.push(`Accurate striker (${p.acc}% landed)`);else if(p.acc<40)W.push(`Inaccurate striking (${p.acc}% landed)`);
+  if(p.def>=58)S.push(`Hard to hit (${p.def}% strike defence)`);else if(p.def<50)W.push(`Easy to hit (${p.def}% strike defence)`);
+  if(p.sapm>=4.5)W.push(`Absorbs a lot (${p.sapm} strikes taken per min)`);
+  if(p.slpm-p.sapm>=1.5)S.push(`Clearly out-lands opponents (+${(p.slpm-p.sapm).toFixed(1)} per min)`);
+  if(p.tda>=2.5)S.push(`Strong takedown game (${p.tda} per 15 min at ${p.tdacc}%)`);
+  if(p.tdd>=80)S.push(`Very hard to take down (${p.tdd}% takedown defence)`);else if(p.tdd!==null&&p.tdd<60&&p.n>=3)W.push(`Can be taken down (${p.tdd}% takedown defence)`);
+  if(p.sub>=1)S.push(`Submission threat (${p.sub} attempts per 15 min)`);
+  if(p.c.winKO>=3)S.push(`Finisher on the feet (${p.c.winKO} UFC KO/TKO wins)`);
+  if(p.c.winSUB>=3)S.push(`Finisher on the mat (${p.c.winSUB} UFC submission wins)`);
+  if(p.c.lossKO>=2)W.push(`Has been stopped by strikes ${p.c.lossKO} times in the UFC`);
+  if(p.lastKOloss)W.push('Knocked out in one of the last 3 fights');
+  if(p.c.lossSUB>=2)W.push(`Has been submitted ${p.c.lossSUB} times in the UFC`);
+  if(p.age>=35)W.push(`Age ${p.age}, past the usual peak`);
+  if(p.layoff>=15)W.push(`Long layoff (${p.layoff} months since last fight)`);
+  if(p.st==='Win'&&p.streak>=3)S.push(`On a ${p.streak}-fight UFC win streak`);
+  if(p.st==='Loss'&&p.streak>=2)W.push(`Lost the last ${p.streak} UFC fights`);
+  if(p.n<3)W.unshift(`Only ${p.n} UFC fight${p.n===1?'':'s'}, so these stats are a small sample`);
+  if(!S.length)S.push('No standout edge in the numbers');
+  if(!W.length)W.push('No clear weakness in the numbers');
+  return{S,W};
+}
+function predict(a,b){
+  const F=[];const both=!a.fresh&&!b.fresh;
+  const add=(name,v,txt)=>F.push({name,v:Math.max(-1,Math.min(1,v)),txt});
+  if(both){
+    add('Striking',((a.slpm-a.sapm)-(b.slpm-b.sapm))/3,'Strikes landed minus strikes taken per minute');
+    const ga=(a.tda||0)*(1-(b.tdd||0)/100)+(a.sub||0)*.6, gb=(b.tda||0)*(1-(a.tdd||0)/100)+(b.sub||0)*.6;
+    add('Grappling',(ga-gb)/1.5,'Takedowns against the other\'s takedown defence, plus submission attempts');
+    const fa=(a.c.winKO+a.c.winSUB)/Math.max(1,a.n),fb=(b.c.winKO+b.c.winSUB)/Math.max(1,b.n);
+    add('Finishing',(fa-fb)*1.5,'Share of UFC fights won by stoppage');
+    const da=(a.c.lossKO+a.c.lossSUB)/Math.max(1,a.n),db=(b.c.lossKO+b.c.lossSUB)/Math.max(1,b.n);
+    add('Durability',(db-da)*1.8,'Share of UFC fights lost by stoppage, plus recent knockouts');
+  }
+  add('Recent form',(a.recW-b.recW)/1.3,'Last 5 UFC results, newest counted most');
+  add('Experience',(Math.log(a.n+1)-Math.log(b.n+1))/1.6,'Number of UFC fights');
+  const wr=x=>x.recW/Math.max(1,x.recW+x.recL);
+  add('Pro record',(wr(a)-wr(b))*2.5,'Win rate across the full pro record');
+  const ag=x=>x.age?Math.max(0,x.age-31):0;
+  add('Age',(ag(b)-ag(a))/5,'Penalty for each year over 31');
+  if(a.reach&&b.reach)add('Reach',(a.reach-b.reach)/8,'Reach advantage in inches');
+  const W={Striking:1.0,Grappling:.8,Finishing:.45,Durability:.55,'Recent form':.9,Experience:.35,'Pro record':.5,Age:.55,Reach:.25};
+  const x=F.reduce((s,f)=>s+f.v*W[f.name],0)*1.25;
+  let pa=1/(1+Math.exp(-x));pa=Math.max(.12,Math.min(.88,pa));
+  const low=Math.min(a.n,b.n)<3;if(low)pa=Math.max(.25,Math.min(.75,pa));
+  const conf=low?'Low':Math.abs(pa-.5)>.2?'High':'Medium';
+  return{pa,F,conf};
+}
+const pct=v=>Math.round(v*100);
+
+function renderEvents(){
+  document.getElementById('events').innerHTML=D.events.map((e,i)=>`<button class="ev" data-i="${i}" aria-pressed="${view==='cards'&&i===evIdx}"><b>${esc(e.name)}</b><small>${esc(e.date)} · ${esc(e.loc.split(',')[0])}</small></button>`).join('');
+}
+function boutCard(ei,bi){
+  const e=D.events[ei],bt=e.bouts[bi],on=pdate(e.date);
+  const a=prof(bt.f[0],on),b=prof(bt.f[1],on);if(!a||!b)return'';
+  const {pa,conf}=predict(a,b);const fav=pa>=.5?a:b;const mine=picks[e.id+':'+bi];
+  return`<button class="bout" data-e="${ei}" data-b="${bi}">
+   <div class="r"><div class="nm">${esc(a.name)}</div><div class="rec">${esc(a.rec)} · ${a.last5.map(x=>x.r[0]).join('')||'debut'}</div></div>
+   <div class="vs">${esc(bt.wc)}<br>vs</div>
+   <div class="b"><div class="nm">${esc(b.name)}</div><div class="rec">${b.last5.map(x=>x.r[0]).join('')||'debut'} · ${esc(b.rec)}</div></div>
+   <div class="bar"><i class="rr" style="width:${pct(pa)}%">${pct(pa)}%</i><i class="bb" style="width:${100-pct(pa)}%">${100-pct(pa)}%</i></div>
+   <div class="pick"><span>Model pick: <b>${esc(fav.name)}</b> · ${conf} confidence</span>${mine?`<span>Your pick: ${esc(D.fighters[mine]?.name)}</span>`:''}</div></button>`;
+}
+function renderCards(){
+  const e=D.events[evIdx];
+  main.innerHTML=`<h2>${esc(e.name)}</h2><p class="sub">${esc(e.date)} · ${esc(e.loc)} · ${e.bouts.length} bouts announced. Tap a fight for the full breakdown.</p>
+  <div class="bouts">${e.bouts.map((_,i)=>boutCard(evIdx,i)).join('')}</div>`;
+}
+const fmtH=x=>x?`${Math.floor(x/12)}' ${x%12}"`:'–';
+function cmpRow(lab,av,bv,unit,higherBetter=true,max){
+  if(av===null||bv===null)return'';
+  const m=max||Math.max(av,bv,.01);const better=higherBetter?av>bv:av<bv,worse=higherBetter?av<bv:av>bv;
+  return`<div class="cmp"><span class="rv" style="${better?'font-weight:700':''}">${av}${unit}</span><div class="hb rs"><i style="width:${Math.min(100,av/m*100)}%;background:var(--red)"></i></div><span class="l">${lab}</span><div class="hb"><i style="width:${Math.min(100,bv/m*100)}%;background:var(--blue)"></i></div><span class="bv" style="${worse?'font-weight:700':''}">${bv}${unit}</span></div>`;
+}
+function sidePanel(p,cls){
+  const form=p.last5.map(x=>`<span class="${x.r==='Win'?'W':x.r==='Loss'?'L':'D'}" title="${esc(x.r+' vs '+x.opp)}">${x.r==='NC'?'NC':x.r[0]}</span>`).join('');
+  const rows=p.ufc.map(x=>`<tr><td class="res-${x.r[0]}">${esc(x.r)}</td><td>${esc(x.opp)}</td><td>${esc(x.m)}</td><td>${esc(x.rd)} · ${esc(x.tm)}</td><td>${esc(x.dt)}</td><td>${esc(x.ev)}</td><td>${esc(x.str?.join('–'))}</td><td>${esc(x.td?.join('–'))}</td></tr>`).join('');
+  return`<section class="panel side ${cls}">
+   <h3>${esc(p.name)}</h3>
+   <div><b>Current form</b> <span class="rec">(last 5 UFC, newest first)</span></div>
+   <div class="form">${form||'<span class="D">–</span>'}</div>
+   <div class="rec">${p.st?`${p.streak}-fight ${p.st==='Win'?'win':'losing'} streak`:'No UFC fights yet'}${p.layoff!==null?` · ${p.layoff} months since last fight`:''}</div>
+   <p style="margin:12px 0 4px"><b>Style and skills</b></p><div>${p.style.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
+   <p style="margin:12px 0 0"><b>Strengths</b></p><ul class="sw">${p.sw.S.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
+   <p style="margin:0"><b>Weaknesses</b></p><ul class="sw">${p.sw.W.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
+   <p style="margin:0 0 6px"><b>How UFC fights ended</b></p>
+   <div><span class="tag">Wins: ${p.c.winKO} KO/TKO · ${p.c.winSUB} sub · ${p.c.winDEC} dec</span><span class="tag">Losses: ${p.c.lossKO} KO/TKO · ${p.c.lossSUB} sub · ${p.c.lossDEC} dec</span></div>
+   <p style="margin:14px 0 6px"><b>Full UFC fight history</b> <span class="rec">(${p.ufc.length} fights; Str and TD shown as fighter–opponent)</span></p>
+   ${rows?`<details${p.ufc.length<=6?' open':''}><summary class="go" style="display:inline-block;list-style:none;margin:4px 0 8px">Show all ${p.ufc.length} fights</summary><div class="scroll"><table class="stack"><thead><tr><th>Result</th><th>Opponent</th><th>Method</th><th>Rd · time</th><th>Date</th><th>Event</th><th>Str</th><th>TD</th></tr></thead><tbody>${rows}</tbody></table></div></details>`:'<p class="rec">No previous UFC fights on record. Their pro record is '+esc(p.rec)+'.</p>'}
+  </section>`;
+}
+function renderBout(a,b,title,sub,key){
+  const {pa,F,conf}=predict(a,b);const fav=pa>=.5?a:b;
+  const fl=F.map(f=>{const w=Math.abs(f.v)*50;const who=f.v>0.02?a.name.split(' ').pop():f.v<-0.02?b.name.split(' ').pop():'Even';
+    return`<li title="${esc(f.txt)}"><span>${f.name}</span><div class="fx"><i style="${f.v>=0?`right:50%;width:${w}%;background:var(--red)`:`left:50%;width:${w}%;background:var(--blue)`}"></i></div><span class="fv">${esc(who)}</span></li>`}).join('');
+  const mine=key?picks[key]:null;
+  main.innerHTML=`<button class="back" id="back">← Back</button>
+  <p class="sub" style="margin:0">${esc(sub)}</p>
+  <div class="hero"><div class="r"><div class="nm">${esc(a.name)}</div><div class="nick">${a.nick?'“'+esc(a.nick)+'” · ':''}${esc(a.rec)}</div></div><div class="vs">${esc(title)}<br>VS</div><div class="b"><div class="nm">${esc(b.name)}</div><div class="nick">${esc(b.rec)}${b.nick?' · “'+esc(b.nick)+'”':''}</div></div></div>
+  <section class="panel verdict">
+   <div><h3>Predicted winner</h3><div class="big" style="color:${pa>=.5?'var(--red)':'var(--blue)'}">${esc(fav.name)}</div>
+    <p class="rec" style="margin:4px 0 12px">${pct(Math.max(pa,1-pa))}% win chance · ${conf} confidence</p>
+    <div class="bar"><i class="rr" style="width:${pct(pa)}%">${pct(pa)}%</i><i class="bb" style="width:${100-pct(pa)}%">${100-pct(pa)}%</i></div>
+    ${conf==='Low'?`<p class="warn">Low confidence: at least one fighter has fewer than 3 UFC fights, so this pick leans on the pro record and is closer to a guess.</p>`:''}
+    ${key?`<p style="margin:14px 0 0"><b>Your pick</b></p><div class="mine"><button data-p="${a.id}" aria-pressed="${mine===a.id}">${esc(a.name)}</button><button data-p="${b.id}" aria-pressed="${mine===b.id}">${esc(b.name)}</button></div>`:''}
+   </div>
+   <div><h3>Why: who each factor favours</h3><ul class="factors">${fl}</ul>
+    <p class="note">Red bar favours ${esc(a.name)}, blue favours ${esc(b.name)}. This is a simple weighted stats model built for this app, not an official UFC or bookmaker figure.</p></div>
+  </section>
+  <section class="panel"><h3>Tale of the tape</h3><table class="tape"><tbody>
+   <tr><td>${fmtH(a.ht)}</td><td class="lab">Height</td><td>${fmtH(b.ht)}</td></tr>
+   <tr><td>${a.reach?a.reach+'"':'–'}</td><td class="lab">Reach</td><td>${b.reach?b.reach+'"':'–'}</td></tr>
+   <tr><td>${a.age??'–'}</td><td class="lab">Age on fight night</td><td>${b.age??'–'}</td></tr>
+   <tr><td>${esc(a.stance||'–')}</td><td class="lab">Stance</td><td>${esc(b.stance||'–')}</td></tr>
+   <tr><td>${esc(a.rec)}</td><td class="lab">Pro record (W-L-D)</td><td>${esc(b.rec)}</td></tr>
+   <tr><td>${a.n}</td><td class="lab">UFC fights</td><td>${b.n}</td></tr></tbody></table>
+   ${a.fresh||b.fresh?'<p class="note">A fighter with no UFC fights has no stats below.</p>':`<div style="margin-top:14px">
+   ${cmpRow('Strikes landed/min',a.slpm,b.slpm,'')}${cmpRow('Striking accuracy',a.acc,b.acc,'%',true,100)}${cmpRow('Strikes taken/min',a.sapm,b.sapm,'',false)}${cmpRow('Strike defence',a.def,b.def,'%',true,100)}${cmpRow('Takedowns/15 min',a.tda,b.tda,'')}${cmpRow('Takedown accuracy',a.tdacc,b.tdacc,'%',true,100)}${cmpRow('Takedown defence',a.tdd,b.tdd,'%',true,100)}${cmpRow('Sub attempts/15 min',a.sub,b.sub,'')}</div>`}
+  </section>
+  <div class="two">${sidePanel(a,'')}${sidePanel(b,'blue')}</div>`;
+  document.getElementById('back').onclick=()=>{location.hash='';show()};
+  main.querySelectorAll('.mine button').forEach(x=>x.onclick=()=>{picks[key]=picks[key]===x.dataset.p?undefined:x.dataset.p;savePicks();renderBout(a,b,title,sub,key)});
+  window.scrollTo(0,0);
+}
+function openBout(ei,bi){
+  const e=D.events[ei],bt=e.bouts[bi],on=pdate(e.date);
+  renderBout(prof(bt.f[0],on),prof(bt.f[1],on),bt.wc,`${e.name} · ${e.date}`,e.id+':'+bi);
+}
+function renderCompare(){
+  const all=Object.values(D.fighters).sort((x,y)=>x.name.localeCompare(y.name));
+  const opts=all.map(f=>`<option value="${f.id}">${esc(f.name)} (${esc(f.rec)})</option>`).join('');
+  main.innerHTML=`<h2>Compare any two fighters</h2><p class="sub">Pick any two of the ${all.length} fighters on the upcoming cards to see a hypothetical matchup.</p>
+  <form class="cmpform" id="cf"><div><label for="fa">Red corner</label><select id="fa">${opts}</select></div><div><label for="fb">Blue corner</label><select id="fb">${opts}</select></div><button class="go">Compare</button></form>`;
+  document.getElementById('fb').selectedIndex=1;
+  document.getElementById('cf').onsubmit=ev=>{ev.preventDefault();const A=document.getElementById('fa').value,B=document.getElementById('fb').value;if(A===B)return;
+    renderBout(prof(A,new Date()),prof(B,new Date()),'Hypothetical','Hypothetical matchup, ages as of today',null);
+    document.getElementById('back').onclick=()=>show()};
+}
+function setTab(v){view=v;document.getElementById('tCards').classList.toggle('on',v==='cards');document.getElementById('tCompare').classList.toggle('on',v==='compare');renderEvents()}
+function show(){
+  const m=location.hash.match(/^#fight-(\d+)-(\d+)$/);
+  if(m&&D.events[+m[1]]?.bouts[+m[2]]){evIdx=+m[1];setTab('cards');openBout(+m[1],+m[2]);return}
+  if(view==='compare')renderCompare();else renderCards();
+}
+document.getElementById('events').onclick=e=>{const b=e.target.closest('.ev');if(!b)return;evIdx=+b.dataset.i;setTab('cards');location.hash='';show()};
+main.addEventListener('click',e=>{const b=e.target.closest('.bout');if(b)location.hash=`fight-${b.dataset.e}-${b.dataset.b}`});
+window.addEventListener('hashchange',show);
+document.getElementById('tCards').onclick=()=>{setTab('cards');location.hash='';show()};
+document.getElementById('tCompare').onclick=()=>{setTab('compare');location.hash='';show()};
+
+const boot=d=>{D=d;const g=new Date(D.generated);
+  document.getElementById('meta').textContent=`${D.events.length} upcoming events · ${Object.keys(D.fighters).length} fighters · data updated ${g.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}`;
+  renderEvents();show()};
+const load=()=>fetch('data/data.json?t='+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).then(boot).catch(()=>{if(!D)main.innerHTML='<p class="sub">Could not load the fight data. Check your connection and reopen the app.</p>'});
+load();
+// Re-check for new data when the app comes back to the screen after 3+ hours
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&Date.now()-new Date(D.generated)>3*36e5)load()});
+if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+let deferred=null;const ib=document.getElementById('tInstall');
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;ib.hidden=false});
+ib.onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;ib.hidden=true};
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+# Netlify config for the UFC Fight Predictor web app.
+# The site is static: everything Netlify serves lives in /web.
+[build]
+  publish = "web"
+  command = ""   # no build step; GitHub Actions writes web/data/data.json before deploying
+
+[[headers]]
+  for = "/data/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Robots-Tag = "noindex"
