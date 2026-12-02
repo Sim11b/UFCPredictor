@@ -16,9 +16,13 @@ from pathlib import Path
 import requests
 from bs4 import BeautifulSoup
 
-BASE = "http://ufcstats.com"
+BASE = "https://www.ufcstats.com"
 OUT = Path(__file__).parent / "web" / "data" / "data.json"
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; personal-fight-predictor/1.0)"}
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-GB,en;q=0.9",
+}
 WORKERS = 4          # be polite: a few requests at a time
 MIN_FIGHTERS = 20
 RESULT = {"win": "Win", "loss": "Loss", "draw": "Draw", "nc": "NC"}    # refuse to overwrite good data with a broken scrape
@@ -103,7 +107,25 @@ def parse_fighter(fid: str, html: str) -> dict:
 
 
 def main() -> int:
-    events = parse_events(get("/statistics/events/upcoming"))
+    events, r = [], None
+    for base in (BASE, "http://ufcstats.com"):
+        try:
+            r = session.get(base + "/statistics/events/upcoming", timeout=30)
+        except requests.RequestException as e:
+            print(f"{base}: {e}", file=sys.stderr)
+            continue
+        events = parse_events(r.text) if r.ok else []
+        print(f"{r.url} -> HTTP {r.status_code}, {len(r.text)} bytes, {len(events)} events")
+        if events:
+            break
+    if not events:
+        if r is None:
+            return 1
+        title = BeautifulSoup(r.text, "html.parser").title
+        print("Page title:", T(title.get_text() if title else ""), file=sys.stderr)
+        print("Start of page:", T(r.text[:600]), file=sys.stderr)
+        print("UFCStats returned no events; keeping the old data.", file=sys.stderr)
+        return 1
     ids: list[str] = []
     for ev in events:
         ev["bouts"] = parse_event(get("/event-details/" + ev["id"]))
